@@ -386,6 +386,46 @@
     color: #8b5a2b;
     line-height: 1.6;
   }
+
+  /* Difficulty picker */
+  .difficulty-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    margin-bottom: 4px;
+  }
+  .difficulty-label {
+    font-size: 13px;
+    color: #8b5a2b;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: bold;
+  }
+  .difficulty-pills {
+    display: flex;
+    gap: 8px;
+  }
+  .diff-pill {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 8px 18px;
+    border: 3px solid #c9954a;
+    background: #fff4d6;
+    color: #5a3a1a;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .diff-pill:hover { transform: translateY(-1px); }
+  .diff-pill.selected {
+    background: #c0392b;
+    color: white;
+    border-color: #8b2418;
+    box-shadow: 0 3px 0 #8b2418;
+  }
   .emoji-row {
     font-size: 36px;
     margin: 16px 0;
@@ -440,6 +480,16 @@
     <p>Catch the ingredients on your recipe card.</p>
     <p>Dodge the rest, or it costs a life!</p>
     <p>Grab the 🌟 for a bonus.</p>
+
+    <div class="difficulty-row">
+      <span class="difficulty-label">Speed</span>
+      <div class="difficulty-pills" id="difficulty-pills">
+        <button type="button" class="diff-pill" data-diff="easy">Easy</button>
+        <button type="button" class="diff-pill" data-diff="normal">Normal</button>
+        <button type="button" class="diff-pill" data-diff="hard">Hard</button>
+      </div>
+    </div>
+
     <button class="btn play-btn" id="start-btn">▶ Play</button>
     <div class="controls-hint">
       ← → or A / D to move • drag on mobile
@@ -503,8 +553,19 @@
 
   // Tunables
   const POT_KB_SPEED = 240;       // px/sec for arrow / A-D
-  const FALL_SPEED_MIN = 90;      // initial fall speed range
-  const FALL_SPEED_MAX = 130;
+
+  // Difficulty presets — applied at game start
+  const DIFFICULTY = {
+    easy:   { fallMin: 55,  fallMax: 80,  spawn: 1900 },
+    normal: { fallMin: 80,  fallMax: 110, spawn: 1500 },
+    hard:   { fallMin: 110, fallMax: 150, spawn: 1150 },
+  };
+  let difficulty = localStorage.getItem('chefs-chaos-difficulty') || 'easy';
+  if (!DIFFICULTY[difficulty]) difficulty = 'easy';
+
+  // Active fall speed range (set per game from difficulty)
+  let fallMin = DIFFICULTY[difficulty].fallMin;
+  let fallMax = DIFFICULTY[difficulty].fallMax;
 
   bestEl.textContent = best;
 
@@ -623,7 +684,7 @@
     }
 
     const x  = Math.random() * (stageW - INGREDIENT_SIZE);
-    const vy = (FALL_SPEED_MIN + Math.random() * (FALL_SPEED_MAX - FALL_SPEED_MIN)) * speedMul;
+    const vy = (fallMin + Math.random() * (fallMax - fallMin)) * speedMul;
     const el = document.createElement('div');
     el.className = 'ingredient' + (isGolden ? ' golden' : '');
     const inner = document.createElement('span');
@@ -779,7 +840,10 @@
     lives = 3;
     speedMul = 1;
     speedLevel = 0;
-    spawnInterval = 1300;
+    const cfg = DIFFICULTY[difficulty] || DIFFICULTY.easy;
+    fallMin = cfg.fallMin;
+    fallMax = cfg.fallMax;
+    spawnInterval = cfg.spawn;
     lastSpawn = 0;
     elapsed = 0;
     lastFrame = 0;
@@ -897,6 +961,21 @@
   }
   document.getElementById('start-btn').addEventListener('click', startWithAudio);
   document.getElementById('restart-btn').addEventListener('click', startWithAudio);
+
+  // Difficulty picker
+  function updateDifficultyUI() {
+    document.querySelectorAll('.diff-pill').forEach(p => {
+      p.classList.toggle('selected', p.dataset.diff === difficulty);
+    });
+  }
+  document.getElementById('difficulty-pills').addEventListener('click', e => {
+    const pill = e.target.closest('.diff-pill');
+    if (!pill) return;
+    difficulty = pill.dataset.diff;
+    localStorage.setItem('chefs-chaos-difficulty', difficulty);
+    updateDifficultyUI();
+  });
+  updateDifficultyUI();
 
   resize();
 })();
