@@ -17,7 +17,7 @@ A browser game where ingredients fall from the top of the screen and you slide a
 
 ## Run it
 
-Open `chefs-chaos.html` in any modern browser. No build step, no dependencies.
+Open `index.html` in any modern browser. No build step, no dependencies.
 
 ---
 
