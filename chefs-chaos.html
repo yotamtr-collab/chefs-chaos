@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Chef's Chaos</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif;
+    /* Diner-style red & white checkered kitchen floor */
+    background-color: #c0392b;
+    background-image:
+      linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%, #fff),
+      linear-gradient(45deg, #fff 25%, transparent 25%, transparent 75%, #fff 75%, #fff);
+    background-size: 80px 80px;
+    background-position: 0 0, 40px 40px;
+    color: #2a1a14;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+
+  #stage {
+    position: relative;
+    width: min(500px, 100vw);
+    height: min(780px, 100vh);
+    margin: 0 auto;
+    background: linear-gradient(180deg, #fff4d6 0%, #ffe4a6 65%, #f4c97a 100%);
+    box-shadow: 0 0 40px rgba(0,0,0,0.4), inset 0 0 0 4px rgba(0,0,0,0.05);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Subway-tile wallpaper feel for the "kitchen wall" */
+  #stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(180, 130, 60, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(180, 130, 60, 0.08) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Wooden counter at the bottom */
+  #counter {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 90px;
+    background:
+      linear-gradient(180deg, #a0633a 0%, #7a4520 50%, #5a3010 100%);
+    border-top: 4px solid #4a2a10;
+    z-index: 1;
+    box-shadow: inset 0 4px 0 rgba(255,255,255,0.12);
+  }
+  #counter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 70px, rgba(0,0,0,0.18) 70px 72px),
+      repeating-linear-gradient(180deg, transparent 0 22px, rgba(255,255,255,0.04) 22px 23px);
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.7) 100%);
+    border-bottom: 3px dashed #c9954a;
+    pointer-events: none;
+  }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 16px;
+    font-weight: bold;
+    color: #5a3a1a;
+  }
+  .hud-row + .hud-row { margin-top: 6px; }
+  #lives { letter-spacing: 2px; }
+  #recipe {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .recipe-item {
+    background: #fff;
+    border: 2px solid #c9954a;
+    border-radius: 12px;
+    padding: 4px 10px;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.2s, background 0.3s;
+  }
+  .recipe-item.done {
+    background: #c8e6a0;
+    border-color: #6b9b3a;
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+  .recipe-item.tick {
+    transform: scale(1.2);
+  }
+  .recipe-count { font-size: 14px; color: #5a3a1a; }
+
+  /* Pot — sits on top of the 90px counter */
+  #pot {
+    position: absolute;
+    bottom: 90px;
+    width: 110px;
+    height: 70px;
+    z-index: 5;
+    pointer-events: none;
+    transition: transform 0.08s;
+  }
+  .pot-body {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: linear-gradient(180deg, #5a5a5a 0%, #2a2a2a 100%);
+    border-radius: 8px 8px 28px 28px;
+    border: 3px solid #1a1a1a;
+  }
+  .pot-rim {
+    position: absolute;
+    top: 0;
+    left: -6px;
+    right: -6px;
+    height: 14px;
+    background: linear-gradient(180deg, #6a6a6a, #3a3a3a);
+    border-radius: 7px;
+    border: 3px solid #1a1a1a;
+    z-index: 2;
+  }
+  .pot-handle {
+    position: absolute;
+    top: 18px;
+    width: 14px;
+    height: 22px;
+    border: 4px solid #1a1a1a;
+    border-radius: 50%;
+    background: transparent;
+  }
+  .pot-handle.left { left: -14px; border-right: none; }
+  .pot-handle.right { right: -14px; border-left: none; }
+
+  /* Steam */
+  .steam {
+    position: absolute;
+    top: -8px;
+    width: 10px;
+    height: 10px;
+    background: rgba(255,255,255,0.8);
+    border-radius: 50%;
+    animation: steam-up 1.6s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes steam-up {
+    0%   { transform: translateY(0) scale(1); opacity: 0.8; }
+    100% { transform: translateY(-50px) scale(1.8); opacity: 0; }
+  }
+
+  /* Falling ingredient — outer is positioned by JS, inner does the wiggle */
+  .ingredient {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .ingredient-inner {
+    display: inline-block;
+    font-size: 38px;
+    line-height: 1;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+    animation: wiggle 1.2s ease-in-out infinite;
+    transform-origin: 50% 30%;
+  }
+  @keyframes wiggle {
+    0%   { transform: rotate(-14deg); }
+    50%  { transform: rotate( 14deg); }
+    100% { transform: rotate(-14deg); }
+  }
+  .ingredient.golden .ingredient-inner {
+    animation: wiggle 1.2s ease-in-out infinite, golden-glow 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes golden-glow {
+    0%   { filter: drop-shadow(0 0 4px #ffd700) drop-shadow(0 0 8px #ff9500); }
+    100% { filter: drop-shadow(0 0 12px #ffd700) drop-shadow(0 0 20px #ffb700); }
+  }
+
+  /* Score popup */
+  .popup {
+    position: absolute;
+    font-weight: bold;
+    font-size: 20px;
+    pointer-events: none;
+    z-index: 10;
+    animation: pop 0.8s ease-out forwards;
+  }
+  .popup.good { color: #2d8a3e; }
+  .popup.bad  { color: #c0392b; }
+  @keyframes pop {
+    0%   { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-40px); opacity: 0; }
+  }
+
+  /* Damage flash */
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: rgba(192, 57, 43, 0.5);
+    z-index: 30;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  #flash.on { opacity: 1; }
+
+  /* Intro / order ticket */
+  .intro-card {
+    background: #fff;
+    border: 4px dashed #c9954a;
+    border-radius: 16px;
+    padding: 24px 28px;
+    max-width: 320px;
+    width: 80%;
+    text-align: center;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.4);
+    animation: card-pop 0.35s ease-out;
+  }
+  @keyframes card-pop {
+    0%   { transform: scale(0.6); opacity: 0; }
+    100% { transform: scale(1);   opacity: 1; }
+  }
+  .intro-card h2 {
+    font-size: 30px;
+    color: #c0392b;
+    margin-bottom: 4px;
+    text-shadow: 2px 2px 0 #f4c97a;
+  }
+  .intro-sub {
+    font-size: 13px;
+    color: #8b5a2b;
+    margin-bottom: 14px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .intro-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .intro-item {
+    font-size: 30px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    background: #fff4d6;
+    border: 2px solid #e6c684;
+    padding: 6px 12px;
+    border-radius: 10px;
+  }
+  .intro-x {
+    font-size: 22px;
+    color: #5a3a1a;
+    font-weight: bold;
+  }
+  .intro-count {
+    font-size: 56px;
+    font-weight: bold;
+    color: #2d8a3e;
+    line-height: 1;
+    text-shadow: 2px 2px 0 #c8e6a0;
+  }
+  .intro-count.go { color: #c0392b; text-shadow: 2px 2px 0 #f4c97a; }
+  #intro-screen { background: rgba(0,0,0,0.55); }
+  /* let pot input pass through the intro overlay so player can pre-position */
+  #intro-screen { pointer-events: none; }
+
+  /* Overlay screens */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: rgba(255, 244, 214, 0.96);
+    text-align: center;
+    padding: 30px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 {
+    font-size: 52px;
+    color: #c0392b;
+    margin-bottom: 6px;
+    text-shadow:
+      3px 3px 0 #f4c97a,
+      6px 6px 0 rgba(0,0,0,0.12);
+    letter-spacing: -1px;
+  }
+  .title-logo {
+    font-size: 84px;
+    line-height: 1;
+    margin-bottom: 4px;
+    animation: bob 2.2s ease-in-out infinite;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0)    rotate(-3deg); }
+    50%      { transform: translateY(-10px) rotate(3deg); }
+  }
+  .emoji-row.bobbing span {
+    display: inline-block;
+    animation: bob 1.4s ease-in-out infinite;
+  }
+  .play-btn {
+    font-size: 28px;
+    padding: 18px 48px;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1);    box-shadow: 0 6px 0 #8b2418; }
+    50%      { transform: scale(1.06); box-shadow: 0 8px 0 #8b2418; }
+  }
+  .overlay h2 {
+    font-size: 28px;
+    color: #5a3a1a;
+    margin-bottom: 18px;
+  }
+  .overlay p {
+    font-size: 16px;
+    color: #5a3a1a;
+    margin-bottom: 8px;
+    max-width: 320px;
+  }
+  .overlay .big-score {
+    font-size: 36px;
+    font-weight: bold;
+    color: #2d8a3e;
+    margin: 12px 0;
+  }
+  .btn {
+    margin-top: 20px;
+    padding: 14px 32px;
+    font-size: 22px;
+    font-weight: bold;
+    font-family: inherit;
+    background: #c0392b;
+    color: white;
+    border: 4px solid #8b2418;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #8b2418;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #8b2418;
+  }
+  .controls-hint {
+    margin-top: 18px;
+    font-size: 14px;
+    color: #8b5a2b;
+    line-height: 1.6;
+  }
+  .emoji-row {
+    font-size: 36px;
+    margin: 16px 0;
+    letter-spacing: 4px;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hud">
+    <div class="hud-row">
+      <span>🏆 <span id="score">0</span></span>
+      <span id="lives">❤️❤️❤️</span>
+      <span>Best: <span id="best">0</span></span>
+    </div>
+    <div id="recipe"></div>
+  </div>
+
+  <div id="counter"></div>
+
+  <div id="pot">
+    <div class="steam" style="left: 30px; animation-delay: 0s;"></div>
+    <div class="steam" style="left: 55px; animation-delay: 0.5s;"></div>
+    <div class="steam" style="left: 75px; animation-delay: 1s;"></div>
+    <div class="pot-rim"></div>
+    <div class="pot-body">
+      <div class="pot-handle left"></div>
+      <div class="pot-handle right"></div>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+
+  <div id="intro-screen" class="overlay hidden">
+    <div class="intro-card">
+      <h2>Order Up!</h2>
+      <div class="intro-sub">Catch these in the pot</div>
+      <div class="intro-list" id="intro-list"></div>
+      <div class="intro-count" id="intro-count">3</div>
+    </div>
+  </div>
+
+  <div id="title-screen" class="overlay">
+    <div class="title-logo">👨‍🍳</div>
+    <h1>Chef's Chaos</h1>
+    <div class="emoji-row bobbing">
+      <span style="animation-delay: 0s">🍅</span>
+      <span style="animation-delay: 0.12s">🥕</span>
+      <span style="animation-delay: 0.24s">🍄</span>
+      <span style="animation-delay: 0.36s">🥦</span>
+    </div>
+    <p>Catch the ingredients on your recipe card.</p>
+    <p>Dodge the rest, or it costs a life!</p>
+    <p>Grab the 🌟 for a bonus.</p>
+    <button class="btn play-btn" id="start-btn">▶ Play</button>
+    <div class="controls-hint">
+      ← → or A / D to move • drag on mobile
+    </div>
+  </div>
+
+  <div id="gameover-screen" class="overlay hidden">
+    <h1>Burnt!</h1>
+    <div class="emoji-row">🔥💀🔥</div>
+    <p>Final score</p>
+    <div class="big-score" id="final-score">0</div>
+    <p>Best: <span id="final-best">0</span></p>
+    <button class="btn" id="restart-btn">Cook Again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ALL_INGREDIENTS = ['🍅','🥕','🍄','🥦','🧄','🧅','🌽','🥔','🥬','🍆','🫑','🥒'];
+  const GOLDEN_EMOJI = '🌟';
+  const GOLDEN_SPAWN_CHANCE = 0.05; // 5% of spawns
+  const GOLDEN_POINTS = 5;
+
+  const stage     = document.getElementById('stage');
+  const pot       = document.getElementById('pot');
+  const scoreEl   = document.getElementById('score');
+  const bestEl    = document.getElementById('best');
+  const livesEl   = document.getElementById('lives');
+  const recipeEl  = document.getElementById('recipe');
+  const flashEl   = document.getElementById('flash');
+  const titleScreen    = document.getElementById('title-screen');
+  const gameoverScreen = document.getElementById('gameover-screen');
+  const introScreen    = document.getElementById('intro-screen');
+  const introListEl    = document.getElementById('intro-list');
+  const introCountEl   = document.getElementById('intro-count');
+  const finalScoreEl   = document.getElementById('final-score');
+  const finalBestEl    = document.getElementById('final-best');
+
+  const POT_W = 110;
+  const POT_CATCH_Y_OFFSET = 14;  // catch when ingredient hits pot rim
+  const INGREDIENT_SIZE = 38;
+
+  let stageW = 0, stageH = 0;
+  let potX = 0;                   // left edge of pot
+  let targetPotX = 0;             // for touch drag interpolation
+  let pointerActive = false;      // true while a finger/mouse is held down
+  let falling = [];               // {emoji, x, y, vy, el, recipeItem}
+  let recipe = [];                // [{emoji, need, have}]
+  let score = 0;
+  let best  = Number(localStorage.getItem('chefs-chaos-best') || 0);
+  let lives = 3;
+  let speedMul = 1;
+  let speedLevel = 0;             // bumps up every 10 points scored
+  let spawnInterval = 1300;       // ms (initial; tightens as score climbs)
+  let lastSpawn = 0;
+  let elapsed = 0;
+  let lastFrame = 0;
+  let running = false;
+  let intro = false;              // true during the "Order Up!" countdown — no spawning
+  let keys = { left: false, right: false };
+
+  // Tunables
+  const POT_KB_SPEED = 240;       // px/sec for arrow / A-D
+  const FALL_SPEED_MIN = 90;      // initial fall speed range
+  const FALL_SPEED_MAX = 130;
+
+  bestEl.textContent = best;
+
+  // ---------- audio (Web Audio API — no files to load) ----------
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (Ctor) { try { audioCtx = new Ctor(); } catch (_) {} }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTone(freq, freqEnd, type, dur, vol) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (freqEnd && freqEnd !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  function playCatchSound() {
+    // pleasant rising "bloop"
+    playTone(660, 990, 'triangle', 0.13, 0.18);
+  }
+  function playGoldenSound() {
+    // sparkly 3-note arpeggio
+    playTone(880, 880, 'triangle', 0.08, 0.15);
+    setTimeout(() => playTone(1175, 1175, 'triangle', 0.08, 0.15), 70);
+    setTimeout(() => playTone(1568, 1568, 'triangle', 0.18, 0.18), 140);
+  }
+  function playRecipeCompleteSound() {
+    // C-E-G fanfare
+    playTone(523, 523, 'triangle', 0.12, 0.18);
+    setTimeout(() => playTone(659, 659, 'triangle', 0.12, 0.18), 90);
+    setTimeout(() => playTone(784, 784, 'triangle', 0.22, 0.20), 180);
+  }
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    stageW = r.width;
+    stageH = r.height;
+    if (potX === 0) potX = (stageW - POT_W) / 2;
+    targetPotX = potX;
+    placePot();
+  }
+  window.addEventListener('resize', resize);
+
+  function placePot() {
+    pot.style.transform = `translateX(${potX}px)`;
+  }
+
+  // ---------- recipe ----------
+  function makeRecipe() {
+    const shuffled = [...ALL_INGREDIENTS].sort(() => Math.random() - 0.5);
+    const picks = shuffled.slice(0, 3);
+    return picks.map(emoji => ({
+      emoji,
+      need: 1 + Math.floor(Math.random() * 3),
+      have: 0
+    }));
+  }
+
+  function renderRecipe() {
+    recipeEl.innerHTML = '';
+    recipe.forEach((item, i) => {
+      const el = document.createElement('div');
+      el.className = 'recipe-item' + (item.have >= item.need ? ' done' : '');
+      el.innerHTML = `${item.emoji}<span class="recipe-count">${item.have}/${item.need}</span>`;
+      el.dataset.idx = i;
+      recipeEl.appendChild(el);
+    });
+  }
+
+  function tickRecipeCard(idx) {
+    const card = recipeEl.children[idx];
+    if (!card) return;
+    card.classList.add('tick');
+    setTimeout(() => card.classList.remove('tick'), 200);
+  }
+
+  function recipeComplete() {
+    return recipe.every(r => r.have >= r.need);
+  }
+
+  // ---------- spawning ----------
+  function spawnIngredient() {
+    let emoji;
+    let isGolden = false;
+
+    if (Math.random() < GOLDEN_SPAWN_CHANCE) {
+      emoji = GOLDEN_EMOJI;
+      isGolden = true;
+    } else {
+      // 65% from recipe (still-needed only), 35% from non-recipe
+      const stillNeeded = recipe.filter(r => r.have < r.need);
+      const recipeEmojis = recipe.map(r => r.emoji);
+      const nonRecipe = ALL_INGREDIENTS.filter(e => !recipeEmojis.includes(e));
+
+      if (stillNeeded.length && Math.random() < 0.65) {
+        emoji = stillNeeded[Math.floor(Math.random() * stillNeeded.length)].emoji;
+      } else if (nonRecipe.length) {
+        emoji = nonRecipe[Math.floor(Math.random() * nonRecipe.length)];
+      } else {
+        emoji = ALL_INGREDIENTS[Math.floor(Math.random() * ALL_INGREDIENTS.length)];
+      }
+    }
+
+    const x  = Math.random() * (stageW - INGREDIENT_SIZE);
+    const vy = (FALL_SPEED_MIN + Math.random() * (FALL_SPEED_MAX - FALL_SPEED_MIN)) * speedMul;
+    const el = document.createElement('div');
+    el.className = 'ingredient' + (isGolden ? ' golden' : '');
+    const inner = document.createElement('span');
+    inner.className = 'ingredient-inner';
+    inner.textContent = emoji;
+    // randomize wiggle phase so they don't all sway in sync
+    inner.style.animationDelay = `-${(Math.random() * 1.2).toFixed(2)}s`;
+    el.appendChild(inner);
+    el.style.transform = `translate(${x}px, -40px)`;
+    stage.appendChild(el);
+    falling.push({ emoji, x, y: -40, vy, el, isGolden });
+  }
+
+  // ---------- catch / miss ----------
+  function showPopup(text, x, y, kind) {
+    const el = document.createElement('div');
+    el.className = 'popup ' + kind;
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top  = y + 'px';
+    stage.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function flashDamage() {
+    flashEl.classList.add('on');
+    setTimeout(() => flashEl.classList.remove('on'), 150);
+  }
+
+  function loseLife() {
+    lives--;
+    livesEl.textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    flashDamage();
+    if (lives <= 0) gameOver();
+  }
+
+  function bumpSpeedFromScore() {
+    // Speed up every 10 points: each step ~5% faster fall, ~3% faster spawn rate.
+    const newLevel = Math.floor(score / 10);
+    while (speedLevel < newLevel) {
+      speedMul = Math.min(speedMul * 1.05, 4);
+      spawnInterval = Math.max(spawnInterval * 0.97, 280);
+      speedLevel++;
+    }
+  }
+
+  function tryCatch(f) {
+    // pot sits on the 90px counter, is 70px tall; catch zone starts at the rim
+    const potTop = stageH - 90 - 70 + POT_CATCH_Y_OFFSET;
+    const potBot = potTop + 50;
+    const ingCenterX = f.x + INGREDIENT_SIZE / 2;
+    const ingCenterY = f.y + INGREDIENT_SIZE / 2;
+
+    if (ingCenterY < potTop || ingCenterY > potBot) return false;
+    if (ingCenterX < potX + 8 || ingCenterX > potX + POT_W - 8) return false;
+
+    // hit the pot
+    if (f.isGolden) {
+      // Golden bonus — never wrong, never costs a life
+      score += GOLDEN_POINTS;
+      scoreEl.textContent = score;
+      showPopup(`+${GOLDEN_POINTS} ⭐`, f.x, f.y, 'good');
+      playGoldenSound();
+      bumpSpeedFromScore();
+    } else {
+      const idx = recipe.findIndex(r => r.emoji === f.emoji && r.have < r.need);
+      if (idx >= 0) {
+        recipe[idx].have++;
+        score += 10;
+        scoreEl.textContent = score;
+        tickRecipeCard(idx);
+        renderRecipe();
+        showPopup('+10', f.x, f.y, 'good');
+        playCatchSound();
+        bumpSpeedFromScore();
+
+        if (recipeComplete()) {
+          score += 100;
+          scoreEl.textContent = score;
+          showPopup('RECIPE! +100', stageW / 2 - 60, stageH / 2, 'good');
+          playRecipeCompleteSound();
+          recipe = makeRecipe();
+          renderRecipe();
+          bumpSpeedFromScore();
+        }
+      } else {
+        loseLife();
+        showPopup('-1 ❤️', f.x, f.y, 'bad');
+      }
+    }
+
+    // bounce pot
+    pot.style.transform = `translateX(${potX}px) translateY(4px)`;
+    setTimeout(() => placePot(), 80);
+
+    return true;
+  }
+
+  // ---------- main loop ----------
+  function loop(t) {
+    if (!running) return;
+    if (!lastFrame) lastFrame = t;
+    const dt = Math.min((t - lastFrame) / 1000, 0.05);
+    lastFrame = t;
+    elapsed += dt;
+
+    // movement — keyboard takes priority; pointer interpolation only while held
+    if (keys.left)  potX -= POT_KB_SPEED * dt;
+    if (keys.right) potX += POT_KB_SPEED * dt;
+    if (pointerActive && !keys.left && !keys.right) {
+      // ease toward finger/mouse position; framerate-aware lerp
+      const t01 = 1 - Math.pow(0.001, dt); // ~smooth, framerate-independent
+      potX += (targetPotX - potX) * t01;
+    }
+    potX = Math.max(0, Math.min(stageW - POT_W, potX));
+    placePot();
+
+    // spawn (paused during intro)
+    if (!intro && t - lastSpawn > spawnInterval) {
+      lastSpawn = t;
+      spawnIngredient();
+    }
+
+    // update falling
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const f = falling[i];
+      f.y += f.vy * dt;
+      f.el.style.transform = `translate(${f.x}px, ${f.y}px)`;
+
+      if (tryCatch(f)) {
+        f.el.remove();
+        falling.splice(i, 1);
+        continue;
+      }
+
+      // off the bottom
+      if (f.y > stageH) {
+        f.el.remove();
+        falling.splice(i, 1);
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- game flow ----------
+  function startGame() {
+    titleScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    falling.forEach(f => f.el.remove());
+    falling = [];
+    score = 0;
+    lives = 3;
+    speedMul = 1;
+    speedLevel = 0;
+    spawnInterval = 1300;
+    lastSpawn = 0;
+    elapsed = 0;
+    lastFrame = 0;
+    recipe = makeRecipe();
+    scoreEl.textContent = '0';
+    livesEl.textContent = '❤️❤️❤️';
+    renderRecipe();
+    resize();
+
+    // re-center the pot for a fresh start
+    potX = (stageW - POT_W) / 2;
+    targetPotX = potX;
+    pointerActive = false;
+    keys.left = keys.right = false;
+    placePot();
+
+    running = true;
+    requestAnimationFrame(loop);
+    showIntro();
+  }
+
+  function showIntro() {
+    intro = true;
+    introListEl.innerHTML = '';
+    recipe.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'intro-item';
+      div.innerHTML = `<span>${item.emoji}</span><span class="intro-x">× ${item.need}</span>`;
+      introListEl.appendChild(div);
+    });
+    introCountEl.textContent = '3';
+    introCountEl.classList.remove('go');
+    introScreen.classList.remove('hidden');
+
+    let n = 3;
+    const tick = setInterval(() => {
+      n--;
+      if (n > 0) {
+        introCountEl.textContent = String(n);
+      } else {
+        clearInterval(tick);
+        introCountEl.textContent = 'GO!';
+        introCountEl.classList.add('go');
+        setTimeout(() => {
+          introScreen.classList.add('hidden');
+          intro = false;
+          lastSpawn = performance.now(); // first ingredient drops one interval after intro
+        }, 450);
+      }
+    }, 700);
+  }
+
+  function gameOver() {
+    running = false;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('chefs-chaos-best', String(best));
+    }
+    bestEl.textContent = best;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = best;
+    gameoverScreen.classList.remove('hidden');
+  }
+
+  // ---------- input ----------
+  function isLeftKey(e)  { return e.key === 'ArrowLeft'  || e.key === 'a' || e.key === 'A'; }
+  function isRightKey(e) { return e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D'; }
+
+  document.addEventListener('keydown', e => {
+    if (isLeftKey(e) || isRightKey(e)) {
+      // keyboard takes over — cancel any pending pointer interpolation
+      pointerActive = false;
+      targetPotX = potX;
+      if (isLeftKey(e))  keys.left = true;
+      if (isRightKey(e)) keys.right = true;
+    }
+  });
+  document.addEventListener('keyup', e => {
+    if (isLeftKey(e))  keys.left = false;
+    if (isRightKey(e)) keys.right = false;
+  });
+
+  // touch / mouse drag — only active while pointer is held down
+  function setPotFromClientX(clientX) {
+    const r = stage.getBoundingClientRect();
+    targetPotX = clientX - r.left - POT_W / 2;
+  }
+  function pointerEnd() {
+    pointerActive = false;
+    targetPotX = potX; // freeze target so no auto-drift
+  }
+
+  stage.addEventListener('touchstart', e => {
+    pointerActive = true;
+    if (e.touches[0]) setPotFromClientX(e.touches[0].clientX);
+  }, { passive: true });
+  stage.addEventListener('touchmove', e => {
+    if (e.touches[0]) setPotFromClientX(e.touches[0].clientX);
+  }, { passive: true });
+  stage.addEventListener('touchend',    pointerEnd);
+  stage.addEventListener('touchcancel', pointerEnd);
+
+  stage.addEventListener('mousedown', e => {
+    pointerActive = true;
+    setPotFromClientX(e.clientX);
+  });
+  stage.addEventListener('mousemove', e => {
+    if (pointerActive) setPotFromClientX(e.clientX);
+  });
+  document.addEventListener('mouseup', pointerEnd);
+
+  function startWithAudio() {
+    ensureAudio(); // unlock audio under the user-gesture click
+    startGame();
+  }
+  document.getElementById('start-btn').addEventListener('click', startWithAudio);
+  document.getElementById('restart-btn').addEventListener('click', startWithAudio);
+
+  resize();
+})();
+</script>
+</body>
+</html>
