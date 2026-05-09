@@ -387,6 +387,49 @@
     line-height: 1.6;
   }
 
+  /* Contact section on title screen */
+  .contact-section {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 2px dashed #c9954a;
+    width: 100%;
+    max-width: 320px;
+  }
+  .contact-section .made-by {
+    font-size: 13px;
+    color: #8b5a2b;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: bold;
+    margin-bottom: 4px;
+  }
+  .contact-section .author {
+    font-size: 17px;
+    color: #5a3a1a;
+    font-weight: bold;
+    margin-bottom: 10px;
+  }
+  .contact-links {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  .contact-links a {
+    font-size: 14px;
+    font-weight: bold;
+    color: #c0392b;
+    text-decoration: none;
+    padding: 6px 14px;
+    border: 2px solid #c9954a;
+    border-radius: 999px;
+    background: #fff4d6;
+    transition: transform 0.1s;
+  }
+  .contact-links a:hover {
+    transform: translateY(-1px);
+    color: #8b2418;
+  }
+
   /* Difficulty picker */
   .difficulty-row {
     display: flex;
@@ -493,6 +536,15 @@
     <button class="btn play-btn" id="start-btn">▶ Play</button>
     <div class="controls-hint">
       ← → or A / D to move • drag on mobile
+    </div>
+
+    <div class="contact-section">
+      <div class="made-by">Made by</div>
+      <div class="author">Yotam Tron</div>
+      <div class="contact-links">
+        <a href="https://github.com/yotamtr-collab/chefs-chaos" target="_blank" rel="noopener">GitHub</a>
+        <a href="mailto:yotamtr@wix.com">Email</a>
+      </div>
     </div>
   </div>
 
